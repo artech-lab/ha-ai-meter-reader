@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-12
+
 ### Changed
 
 - Every release now includes `ai_meter_reader.zip`, and HACS installs from it (the default branch is no
