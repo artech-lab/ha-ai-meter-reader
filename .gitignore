@@ -5,3 +5,11 @@ __pycache__/
 .ruff_cache/
 notes.md
 .DS_Store
+
+# Maintainer-only files, kept locally
+.claude/
+CLAUDE.md
+scripts/screenshots.py
+scripts/preview.html
+scripts/demo-frame.jpg
+scripts/icon.svg
