@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-19
+
+### Security
+
+- The card no longer inserts text from Home Assistant into the page as HTML: the unit of measurement and
+  the states are set as plain text, and the only generated markup (the hourly chart) escapes every value.
+  A unit containing markup could previously run in the dashboard of everyone who opened the card. A test
+  now fails the build if markup is ever written without escaping.
+
 ## [1.2.1] - 2026-12-12
 
 ### Changed
