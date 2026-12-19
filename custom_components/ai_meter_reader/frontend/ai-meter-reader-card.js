@@ -187,7 +187,20 @@ const MID = "·";
 const UNAVAILABLE = ["unavailable", "unknown"];
 const HOUR = 36e5;
 const DRAG_STEP = 14; // pixels of vertical drag per digit
-const CHEVRON = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+// Markup is only ever built with the html`` tag: every interpolated value is escaped unless it is
+// itself the result of html`` (or of raw(), kept for the static stylesheet). Text that comes from
+// Home Assistant (units, states, names) is set with textContent wherever the markup is fixed.
+// tests/test_consistency.py checks that every innerHTML assignment goes through html``.
+class Html {
+  constructor(s) { this.s = s; }
+  toString() { return this.s; }
+}
+const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const part = (v) => v instanceof Html ? v.s : Array.isArray(v) ? v.map(part).join("") :
+  String(v).replace(/[&<>"']/g, (ch) => ESC[ch]);
+const html = (strings, ...vals) => new Html(strings.reduce((out, s, i) => out + s + (i < vals.length ? part(vals[i]) : ""), ""));
+const raw = (s) => new Html(String(s));
+const CHEVRON = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const UP = CHEVRON("M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z");
 const DOWN = CHEVRON("M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z");
 
@@ -427,15 +440,16 @@ class AiMeterReaderCard extends HTMLElement {
 
   _build() {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
-    const dots = '<div class="dot"></div>'.repeat(10);
-    const stat = (key, icon) =>
-      `<div class="stat"><div class="slabel"><ha-icon icon="${icon}"></ha-icon><span id="l_${key}"></span></div>` +
-      `<div class="sval" id="v_${key}">${DASH}</div></div>`;
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style>
+    const dots = Array.from({ length: 10 }, () => html`<div class="dot"></div>`);
+    const stat = (key, icon) => html`<div class="stat">
+      <div class="slabel"><ha-icon icon="${icon}"></ha-icon><span id="l_${key}"></span></div>
+      <div class="sval"><span id="v_${key}">${DASH}</span><small id="u_${key}"></small></div></div>`;
+    const xlabels = Array.from({ length: 4 }, () => html`<span hidden></span>`);
+    this.shadowRoot.innerHTML = html`<style>${raw(STYLE)}</style>
       <ha-card>
         <div class="head" id="head">
           <div class="iconwrap" id="iconwrap"><ha-icon id="icon" icon="mdi:counter"></ha-icon></div>
-          <div class="titles"><div class="name" id="name"></div><div class="sub" id="sub"></div></div>
+          <div class="titles"><div class="name" id="name"></div><div class="sub" id="sub"><b id="subv"></b><span id="subsep"></span><span id="subt"></span></div></div>
           <div class="chips"><div class="chip idle" id="paused" hidden></div><div class="chip bad" id="problem" hidden></div></div>
         </div>
         <div class="counter" id="counter" hidden>
@@ -454,7 +468,7 @@ class AiMeterReaderCard extends HTMLElement {
         </div>
         <div class="chart" id="chart" hidden>
           <div class="chartcap"><span id="chartl"></span><span id="chartr"></span></div>
-          <div class="plot"><div class="yax" id="yax"></div><div class="bars" id="bars"></div><div class="xax" id="xax"></div></div>
+          <div class="plot"><div class="yax" id="yax"><i id="ytop"></i><span id="y0" style="top:0%"></span><span id="y50" style="top:50%"></span><span id="y100" style="top:100%"></span></div><div class="bars" id="bars"></div><div class="xax" id="xax">${xlabels}</div></div>
         </div>
         <div class="frame" id="frame" hidden><img id="img" alt="" /><div class="cap" id="cap"></div></div>
         <div class="result" id="result" hidden>
@@ -550,11 +564,12 @@ class AiMeterReaderCard extends HTMLElement {
     day.setHours(0, 0, 0, 0);
     const midnight = day.getTime();
     const show = (id, v) => {
-      r.getElementById(id).innerHTML = v === null ? DASH : `${this._fmtUse(v, decimals)}<small>${unit}</small>`;
+      r.getElementById("v_" + id).textContent = v === null ? DASH : this._fmtUse(v, decimals);
+      r.getElementById("u_" + id).textContent = v === null ? "" : unit;
     };
-    show("v_today", consumption(pts, midnight, now));
-    show("v_yesterday", consumption(pts, midnight - 24 * HOUR, midnight));
-    show("v_24h", consumption(pts, now - 24 * HOUR, now));
+    show("today", consumption(pts, midnight, now));
+    show("yesterday", consumption(pts, midnight - 24 * HOUR, midnight));
+    show("24h", consumption(pts, now - 24 * HOUR, now));
 
     const bars = [];
     const end = Math.ceil(now / HOUR) * HOUR;
@@ -574,24 +589,31 @@ class AiMeterReaderCard extends HTMLElement {
       const h = top > 0 && x.v ? Math.max(1.5, (x.v / top) * 54) : 0;
       const hour = new Date(x.at).toLocaleTimeString(langOf(this._hass), { hour: "2-digit", minute: "2-digit" });
       const tip = `${hour} ${MID} ${x.v === null ? DASH : this._fmtUse(x.v, decimals) + " " + unit}`;
-      return `<rect x="${(i * w + w * 0.15).toFixed(2)}" y="${(54 - Math.max(h, 1)).toFixed(2)}" width="${(w * 0.7).toFixed(2)}" height="${Math.max(h, 1).toFixed(2)}" rx="1" fill="${h ? color : "var(--divider-color)"}"><title>${tip}</title></rect>`;
+      return html`<rect x="${(i * w + w * 0.15).toFixed(2)}" y="${(54 - Math.max(h, 1)).toFixed(2)}" width="${(w * 0.7).toFixed(2)}" height="${Math.max(h, 1).toFixed(2)}" rx="1" fill="${h ? color : "var(--divider-color)"}"><title>${tip}</title></rect>`;
     });
     const grid = top > 0 ? [0, 27, 54].map((y) =>
-      `<line x1="0" x2="100" y1="${y}" y2="${y}" stroke="var(--divider-color)" stroke-dasharray="${y === 54 ? "none" : "3 3"}" vector-effect="non-scaling-stroke"/>`).join("") : "";
-    r.getElementById("bars").innerHTML = `<svg viewBox="0 0 100 54" preserveAspectRatio="none">${grid}${rects.join("")}</svg>`;
+      html`<line x1="0" x2="100" y1="${y}" y2="${y}" stroke="var(--divider-color)" stroke-dasharray="${y === 54 ? "none" : "3 3"}" vector-effect="non-scaling-stroke"/>`) : [];
+    r.getElementById("bars").innerHTML = html`<svg viewBox="0 0 100 54" preserveAspectRatio="none">${grid}${rects}</svg>`;
     // The hidden <i> gives the axis the width of its longest label (the top one, with the unit).
-    const ticks = [[top, 0], [top / 2, 50], [0, 100]].map(([v, y]) => [`${this._fmt(v, v ? tickDec : 0)}${y ? "" : " " + unit}`, y]);
-    r.getElementById("yax").innerHTML = top > 0 ?
-      `<i>${ticks[0][0]}</i>` + ticks.map(([label, y]) => `<span style="top:${y}%">${label}</span>`).join("") : "";
-    // Hour labels at the hour boundaries that are multiples of 6 (00, 06, 12, 18).
-    r.getElementById("xax").innerHTML = bars.map((x, i) => {
-      if (new Date(x.at).getHours() % 6 || i === 0) return "";
+    for (const [v, y] of [[top, 0], [top / 2, 50], [0, 100]]) {
+      r.getElementById("y" + y).textContent = top > 0 ? this._fmt(v, v ? tickDec : 0) + (y ? "" : " " + unit) : "";
+    }
+    r.getElementById("ytop").textContent = r.getElementById("y0").textContent;
+    // Hour labels at the hour boundaries that are multiples of 6 (00, 06, 12, 18): at most 4.
+    const labels = [];
+    bars.forEach((x, i) => {
+      if (new Date(x.at).getHours() % 6 || i === 0) return;
       // "6 PM" where the locale uses a 12-hour clock, "18:00" otherwise.
       const d = new Date(x.at), lang = langOf(this._hass);
       const short = d.toLocaleTimeString(lang, { hour: "numeric" });
       const hour = /^\d+$/.test(short) ? d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }) : short;
-      return `<span style="left:${(i * w).toFixed(2)}%">${hour}</span>`;
-    }).join("");
+      labels.push([(i * w).toFixed(2), hour]);
+    });
+    r.getElementById("xax").querySelectorAll("span").forEach((el, k) => {
+      el.hidden = !labels[k];
+      el.textContent = labels[k] ? labels[k][1] : "";
+      el.style.left = labels[k] ? labels[k][0] + "%" : "";
+    });
   }
 
   _updateCounter(value, a, unit) {
@@ -614,12 +636,12 @@ class AiMeterReaderCard extends HTMLElement {
     if (this._wKey !== width + "/" + decimals) {
       this._wKey = width + "/" + decimals;
       this._decimals = decimals;
-      const strip = `<span class="strip">${"0123456789".repeat(2).replace(/\d/g, "<span>$&</span>")}</span>`;
+      const strip = html`<span class="strip">${[..."0123456789".repeat(2)].map((d) => html`<span>${d}</span>`)}</span>`;
       const box = r.getElementById("wheels");
-      box.innerHTML = Array.from({ length: width }, (_, i) =>
-        `<div class="wcol"><button class="arr" data-i="${i}" data-dir="1" tabindex="-1">${UP}</button>` +
-        `<span class="wheel${i >= width - decimals ? " dec" : ""}" data-i="${i}">${strip}</span>` +
-        `<button class="arr" data-i="${i}" data-dir="-1" tabindex="-1">${DOWN}</button></div>`).join("");
+      box.innerHTML = html`${Array.from({ length: width }, (_, i) => html`<div class="wcol">
+        <button class="arr" data-i="${i}" data-dir="1" tabindex="-1">${UP}</button>
+        <span class="wheel${i >= width - decimals ? " dec" : ""}" data-i="${i}">${strip}</span>
+        <button class="arr" data-i="${i}" data-dir="-1" tabindex="-1">${DOWN}</button></div>`)}`;
       this._wheels = [...box.querySelectorAll(".wheel")];
       this._shownValue = undefined;
     }
@@ -845,10 +867,9 @@ class AiMeterReaderCard extends HTMLElement {
     ic.setAttribute("icon", type.icon);
     ic.style.color = type.color;
 
-    const parts = [];
-    if (value !== null) parts.push(`<b>${this._fmt(value, a.decimal_places || 0)} ${unit}</b>`);
-    parts.push(busy ? this._t("reading_now") : this._t("read", { v: this._rel(last) }));
-    r.getElementById("sub").innerHTML = parts.join(" " + MID + " ");
+    r.getElementById("subv").textContent = value === null ? "" : `${this._fmt(value, a.decimal_places || 0)} ${unit}`.trim();
+    r.getElementById("subsep").textContent = value === null ? "" : ` ${MID} `;
+    r.getElementById("subt").textContent = busy ? this._t("reading_now") : this._t("read", { v: this._rel(last) });
     const pc = r.getElementById("problem");
     pc.hidden = !problem;
     pc.textContent = this._t("problem");

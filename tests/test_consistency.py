@@ -93,6 +93,21 @@ def test_card_siblings_exist() -> None:
         assert key in every_key, key
 
 
+def test_card_builds_markup_only_with_the_escaping_template() -> None:
+    """Values from Home Assistant (units, states, names) must never reach the DOM as live HTML."""
+    card = CARD.read_text(encoding="utf-8")
+    assignments = re.findall(r"\.innerHTML\s*=\s*(.{0,5})", card)
+    assert assignments, "innerHTML assignments not found: update this test"
+    for start in assignments:
+        assert start.startswith("html`"), f"innerHTML assigned without html``: {start!r}"
+    for sink in ("outerHTML", "insertAdjacentHTML", "document.write", "createContextualFragment"):
+        assert sink not in card, sink
+    # raw() skips escaping: it is allowed only for the card's own stylesheet.
+    assert re.findall(r"\braw\((\w+)\)", card) == ["STYLE"]
+    # html`a` + html`b` turns both into a plain string, which the next html`` would escape again.
+    assert not re.search(r"`\s*\+\s*html`", card)
+
+
 def test_notification_texts_have_same_keys() -> None:
     assert set(MESSAGES["en"]) == set(MESSAGES["it"])
     assert set(REASONS) == set(MESSAGES) == set(NO_VALUE)
