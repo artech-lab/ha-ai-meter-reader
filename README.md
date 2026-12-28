@@ -1,6 +1,6 @@
 # AI Meter Reader
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/default)
 [![GitHub release](https://img.shields.io/github/v/release/artech-lab/ha-ai-meter-reader)](https://github.com/artech-lab/ha-ai-meter-reader/releases)
 [![Downloads](https://img.shields.io/github/downloads/artech-lab/ha-ai-meter-reader/total)](https://github.com/artech-lab/ha-ai-meter-reader/releases)
 [![Validate](https://github.com/artech-lab/ha-ai-meter-reader/actions/workflows/validate.yml/badge.svg)](https://github.com/artech-lab/ha-ai-meter-reader/actions/workflows/validate.yml)
@@ -52,9 +52,8 @@ timer → light on, warm-up, frame, light off → AI Task: "copy the digits" →
 
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=artech-lab&repository=ha-ai-meter-reader&category=integration)
 
-1. In HACS (*Marketplace* from Home Assistant 2026.11) search for **AI Meter Reader**. If it is not
-   listed, add `https://github.com/artech-lab/ha-ai-meter-reader` as a custom repository with type
-   **Integration**.
+1. Click the button above, or open HACS (*Marketplace* from Home Assistant 2026.11) and search for
+   **AI Meter Reader** (no custom repository needed: the integration is in the HACS default store).
 2. Download it and restart Home Assistant.
 
 Manual alternative: copy `custom_components/ai_meter_reader` into your `custom_components` folder and
