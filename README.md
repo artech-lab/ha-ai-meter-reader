@@ -77,12 +77,12 @@ restart.
    | Decimal digits | How many of the last digits are after the decimal point (often red). |
    | Current reading | Optional. The value on the meter now: the first reading is accepted at once. Without it, two consistent readings are needed. |
 
-   Two examples for a water meter with 5 black and 3 red wheels showing `01256384`:
+   Two examples for a water meter with 5 black and 3 red wheels showing `04759458`, as in the picture above:
 
    | Unit | Digits | Decimal digits | Reading |
    | --- | --- | --- | --- |
-   | `m³` | 8 | 3 | 1256.384 m³ |
-   | `L` | 8 | 0 | 1256384 L |
+   | `m³` | 8 | 3 | 4759.458 m³ |
+   | `L` | 8 | 0 | 4759458 L |
 
 2. In a dashboard: *Add card → AI Meter Reader*. The card finds its entities by itself.
 
@@ -161,7 +161,7 @@ action: ai_meter_reader.set_reading
 target:
   entity_id: sensor.water_meter_reading
 data:
-  value: 1256.384
+  value: 4759.458
 ```
 
 ## Plausibility rules
